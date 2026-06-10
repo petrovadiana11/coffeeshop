@@ -1,0 +1,31 @@
+@page "/categories"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CoffeeShopApp.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Категории</PageTitle>
+<h1>Категории</h1>
+
+<AuthorizeView Roles="Administrator">
+    <p><a href="categories/create">Добавить категорию</a></p>
+</AuthorizeView>
+
+<QuickGrid Class="table table-striped" Items="context.Categories">
+    <PropertyColumn Title="Название категории" Property="c => c.CategoryName" Sortable="true" />
+    <TemplateColumn Context="cat">
+        <a href="@($"coffeeitems?categoryid={cat.CategoryId}")">Позиции</a> |
+        <AuthorizeView Roles="Administrator">
+            <a href="@($"categories/edit?categoryid={cat.CategoryId}")">Редактировать</a> |
+            <a href="@($"categories/delete?categoryid={cat.CategoryId}")">Удалить</a> |
+        </AuthorizeView>
+        <a href="@($"categories/details?categoryid={cat.CategoryId}")">Просмотр</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private CoffeeShopContext context = default!;
+    protected override void OnInitialized() => context = DbFactory.CreateDbContext();
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

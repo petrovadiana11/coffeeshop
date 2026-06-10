@@ -1,0 +1,62 @@
+@page "/Account/Manage"
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@attribute [Authorize]
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Мой профиль</PageTitle>
+
+<h1>Мой профиль</h1>
+
+@if (user is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <div class="profile-card card" style="max-width:500px">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Email</dt>
+                <dd class="col-sm-8">@user.Email</dd>
+
+                <dt class="col-sm-4">Фамилия</dt>
+                <dd class="col-sm-8">@user.Surname</dd>
+
+                <dt class="col-sm-4">Имя</dt>
+                <dd class="col-sm-8">@user.FirstName</dd>
+
+                <dt class="col-sm-4">Отчество</dt>
+                <dd class="col-sm-8">@user.Patronymic</dd>
+
+                <dt class="col-sm-4">Город</dt>
+                <dd class="col-sm-8">@cityName</dd>
+            </dl>
+        </div>
+        <div class="card-footer">
+            <a class="btn btn-coffee" href="/myorders">Мои заказы</a>
+            <a class="btn btn-outline-coffee" href="/cart">Корзина</a>
+        </div>
+    </div>
+}
+
+@code {
+    private ApplicationUser? user;
+    private string cityName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        user = await UserManager.GetUserAsync(authState.User);
+
+        if (user?.CityId is not null)
+        {
+            using var context = DbFactory.CreateDbContext();
+            var city = await context.Cities.FindAsync(user.CityId);
+            cityName = city?.CityName ?? "";
+        }
+    }
+}

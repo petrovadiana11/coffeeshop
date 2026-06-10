@@ -1,0 +1,47 @@
+@page "/coffeeitems/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удалить позицию</PageTitle>
+<h1>Удалить позицию</h1>
+
+@if (item is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <p>Удалить «<b>@item.Name</b>»?</p>
+    <dl class="row">
+        <dt class="col-sm-3">Цена</dt><dd class="col-sm-9">@item.GetFormattedPrice() ₽</dd>
+        <dt class="col-sm-3">Категория</dt><dd class="col-sm-9">@item.Category?.CategoryName</dd>
+    </dl>
+    <button type="button" class="btn btn-danger" @onclick="DeleteItem">Удалить</button>
+    <a class="btn btn-secondary" href="/coffeeitems">Отмена</a>
+}
+
+@code {
+    private CoffeeItem? item;
+
+    [SupplyParameterFromQuery]
+    private int CoffeeItemId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        item = await context.CoffeeItems.Include(c => c.Category)
+            .FirstOrDefaultAsync(c => c.CoffeeItemId == CoffeeItemId);
+        if (item is null) NavigationManager.NavigateTo("/not-found");
+    }
+
+    private async Task DeleteItem()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.CoffeeItems.Remove(item!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/coffeeitems");
+    }
+}

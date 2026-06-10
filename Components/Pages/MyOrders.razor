@@ -1,0 +1,93 @@
+@page "/myorders"
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Мои заказы</PageTitle>
+
+<h1>Мои заказы</h1>
+
+@if (isLoading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (!orders.Any())
+{
+    <div class="empty-state">
+        <p>У вас пока нет заказов.</p>
+        <a class="btn btn-coffee" href="/menu">Перейти в меню</a>
+    </div>
+}
+else
+{
+    @foreach (var order in orders)
+    {
+        <div class="order-card card mb-3 @(order.OrderId == highlightId ? "order-highlight" : "")">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Заказ №@order.OrderId</span>
+                <span class="badge @GetStatusBadgeClass(order.Status)">@order.Status</span>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-2">@order.OrderDate.ToString("dd.MM.yyyy HH:mm")</p>
+                <table class="table table-sm mb-2">
+                    <thead>
+                        <tr><th>Позиция</th><th>Кол-во</th><th>Сумма</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in order.OrderItems ?? [])
+                        {
+                            <tr>
+                                <td>@item.CoffeeItem?.Name</td>
+                                <td>@item.Quantity</td>
+                                <td>@((item.Quantity * item.UnitPrice).ToString("0.00")) ₽</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="mb-0"><strong>Итого: @order.TotalPrice.ToString("0.00") ₽</strong></p>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private bool isLoading = true;
+    private List<Order> orders = [];
+    private int? highlightId;
+
+    [SupplyParameterFromQuery]
+    private int? Highlight { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        highlightId = Highlight;
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (userId is not null)
+        {
+            using var context = DbFactory.CreateDbContext();
+            orders = await context.Orders
+                .Where(o => o.UserId == userId)
+                .Include(o => o.OrderItems!)
+                    .ThenInclude(oi => oi.CoffeeItem)
+                .OrderByDescending(o => o.OrderDate)
+                .ToListAsync();
+        }
+        isLoading = false;
+    }
+
+    private static string GetStatusBadgeClass(string? status) => status switch
+    {
+        "Новый" => "bg-primary",
+        "В обработке" => "bg-info",
+        "Готовится" => "bg-warning text-dark",
+        "Готов" => "bg-success",
+        "Выдан" => "bg-secondary",
+        "Отменён" => "bg-danger",
+        _ => "bg-secondary"
+    };
+}

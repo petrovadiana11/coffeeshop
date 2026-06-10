@@ -1,0 +1,106 @@
+@page "/exportexcel"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Components.Web
+@using ClosedXML.Excel
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@rendermode InteractiveServer
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject IJSRuntime js
+
+<PageTitle>Экспорт в Excel</PageTitle>
+<h1>Экспорт данных в Excel</h1>
+
+<button type="button" class="btn btn-primary" @onclick="ExportXLS">
+    Экспорт всех таблиц в Excel
+</button>
+
+@code {
+    public async Task ExportXLS()
+    {
+        var xlsBytes = ExportXLSData();
+        await js.InvokeVoidAsync("BlazorDownloadFile", "КофейняДанные.xlsx", xlsBytes);
+    }
+
+    private byte[] ExportXLSData()
+    {
+        using var context = DbFactory.CreateDbContext();
+        using var workbook = new XLWorkbook();
+
+        // Категории
+        var ws1 = workbook.Worksheets.Add("Categories");
+        ws1.Cell(1, 1).Value = "CategoryId";
+        ws1.Cell(1, 2).Value = "CategoryName";
+        ws1.Row(1).Style.Font.Bold = true;
+        int i = 2;
+        foreach (var c in context.Categories)
+        {
+            ws1.Cell(i, 1).Value = c.CategoryId;
+            ws1.Cell(i, 2).Value = c.CategoryName;
+            i++;
+        }
+
+        // Напитки и блюда
+        var ws2 = workbook.Worksheets.Add("CoffeeItems");
+        ws2.Cell(1, 1).Value = "CoffeeItemId";
+        ws2.Cell(1, 2).Value = "Name";
+        ws2.Cell(1, 3).Value = "Description";
+        ws2.Cell(1, 4).Value = "Price";
+        ws2.Cell(1, 5).Value = "CategoryId";
+        ws2.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var c in context.CoffeeItems)
+        {
+            ws2.Cell(i, 1).Value = c.CoffeeItemId;
+            ws2.Cell(i, 2).Value = c.Name;
+            ws2.Cell(i, 3).Value = c.Description;
+            ws2.Cell(i, 4).Value = (double)c.Price;
+            ws2.Cell(i, 5).Value = c.CategoryId;
+            i++;
+        }
+
+        // Заказы
+        var ws3 = workbook.Worksheets.Add("Orders");
+        ws3.Cell(1, 1).Value = "OrderId";
+        ws3.Cell(1, 2).Value = "CustomerName";
+        ws3.Cell(1, 3).Value = "Phone";
+        ws3.Cell(1, 4).Value = "OrderDate";
+        ws3.Cell(1, 5).Value = "Status";
+        ws3.Cell(1, 6).Value = "TotalPrice";
+        ws3.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var o in context.Orders)
+        {
+            ws3.Cell(i, 1).Value = o.OrderId;
+            ws3.Cell(i, 2).Value = o.CustomerName;
+            ws3.Cell(i, 3).Value = o.Phone;
+            ws3.Cell(i, 4).Value = o.OrderDate;
+            ws3.Cell(i, 5).Value = o.Status;
+            ws3.Cell(i, 6).Value = (double)o.TotalPrice;
+            i++;
+        }
+
+        // Позиции заказов
+        var ws4 = workbook.Worksheets.Add("OrderItems");
+        ws4.Cell(1, 1).Value = "OrderItemId";
+        ws4.Cell(1, 2).Value = "OrderId";
+        ws4.Cell(1, 3).Value = "CoffeeItemId";
+        ws4.Cell(1, 4).Value = "Quantity";
+        ws4.Cell(1, 5).Value = "UnitPrice";
+        ws4.Row(1).Style.Font.Bold = true;
+        i = 2;
+        foreach (var oi in context.OrderItems)
+        {
+            ws4.Cell(i, 1).Value = oi.OrderItemId;
+            ws4.Cell(i, 2).Value = oi.OrderId;
+            ws4.Cell(i, 3).Value = oi.CoffeeItemId;
+            ws4.Cell(i, 4).Value = oi.Quantity;
+            ws4.Cell(i, 5).Value = (double)oi.UnitPrice;
+            i++;
+        }
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+}

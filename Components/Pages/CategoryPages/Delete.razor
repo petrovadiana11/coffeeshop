@@ -1,0 +1,42 @@
+@page "/categories/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удалить категорию</PageTitle>
+<h1>Удалить категорию</h1>
+
+@if (category is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <p>Удалить категорию «<b>@category.CategoryName</b>»?</p>
+    <button type="button" class="btn btn-danger" @onclick="DeleteCategory">Удалить</button>
+    <a class="btn btn-secondary" href="/categories">Отмена</a>
+}
+
+@code {
+    private Category? category;
+
+    [SupplyParameterFromQuery]
+    private int CategoryId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        category = await context.Categories.FirstOrDefaultAsync(c => c.CategoryId == CategoryId);
+        if (category is null) NavigationManager.NavigateTo("/not-found");
+    }
+
+    private async Task DeleteCategory()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Categories.Remove(category!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/categories");
+    }
+}

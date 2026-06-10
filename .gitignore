@@ -1,0 +1,16 @@
+## Build
+bin/
+obj/
+
+## IDE
+.vs/
+*.user
+*.suo
+
+## Local database (created on first run)
+coffeeshop.db
+coffeeshop.db-shm
+coffeeshop.db-wal
+
+## Archives
+*.zip

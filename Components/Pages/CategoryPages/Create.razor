@@ -1,0 +1,36 @@
+@page "/categories/create"
+@attribute [Authorize(Roles = "Administrator")]
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Добавить категорию</PageTitle>
+<h1>Добавить категорию</h1>
+
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="Category" OnValidSubmit="AddCategory" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="mb-3">
+                <label class="form-label">Название</label>
+                <InputText @bind-Value="Category.CategoryName" class="form-control" />
+            </div>
+            <button type="submit" class="btn btn-primary">Добавить</button>
+        </EditForm>
+    </div>
+</div>
+<p><a href="/categories">Назад</a></p>
+
+@code {
+    [SupplyParameterFromForm]
+    private Category Category { get; set; } = new();
+
+    private async Task AddCategory()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Categories.Add(Category);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/categories");
+    }
+}

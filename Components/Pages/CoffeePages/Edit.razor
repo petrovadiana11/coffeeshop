@@ -1,0 +1,122 @@
+@page "/coffeeitems/edit"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@using CoffeeShopApp.Services
+@rendermode InteractiveServer
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject ImageUploadService ImageUpload
+@inject NavigationManager NavigationManager
+
+<PageTitle>Редактировать позицию</PageTitle>
+<h1>Редактировать позицию</h1>
+
+@if (Item is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-6">
+            <EditForm Model="Item" OnValidSubmit="UpdateItem">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+                <div class="mb-3">
+                    <label class="form-label">Название</label>
+                    <InputText @bind-Value="Item.Name" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Описание</label>
+                    <InputTextArea @bind-Value="Item.Description" class="form-control" rows="3" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Цена</label>
+                    <InputNumber @bind-Value="Item.Price" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Категория</label>
+                    <InputSelect @bind-Value="Item.CategoryId" class="form-control">
+                        @foreach (var cat in categories)
+                        {
+                            <option value="@cat.CategoryId">@cat.CategoryName</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Фото товара</label>
+                    @if (!string.IsNullOrEmpty(Item.ImagePath))
+                    {
+                        <div class="mb-2">
+                            <img src="@Item.ImagePath" alt="Текущее фото" class="img-preview" />
+                        </div>
+                    }
+                    <InputFile OnChange="OnImageSelected" class="form-control" accept=".jpg,.jpeg,.png,.webp,.gif" />
+                    @if (!string.IsNullOrEmpty(imageError))
+                    {
+                        <div class="text-danger mt-1">@imageError</div>
+                    }
+                </div>
+                <button type="submit" class="btn btn-coffee" disabled="@isSaving">Сохранить</button>
+            </EditForm>
+        </div>
+    </div>
+    <p class="mt-3"><a href="/coffeeitems">Назад</a></p>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private int CoffeeItemId { get; set; }
+
+    private CoffeeItem? Item;
+    private List<Category> categories = [];
+    private IBrowserFile? selectedFile;
+    private string? imageError;
+    private bool isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        categories = context.Categories.OrderBy(c => c.CategoryName).ToList();
+        Item = await context.CoffeeItems.FirstOrDefaultAsync(c => c.CoffeeItemId == CoffeeItemId);
+        if (Item is null) NavigationManager.NavigateTo("/not-found");
+    }
+
+    private void OnImageSelected(InputFileChangeEventArgs e)
+    {
+        imageError = null;
+        selectedFile = e.File;
+    }
+
+    private async Task UpdateItem()
+    {
+        isSaving = true;
+        imageError = null;
+        try
+        {
+            if (selectedFile is not null)
+            {
+                try
+                {
+                    var oldPath = Item!.ImagePath;
+                    Item.ImagePath = await ImageUpload.SaveProductImageAsync(selectedFile);
+                    ImageUpload.DeleteImage(oldPath);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    imageError = ex.Message;
+                    return;
+                }
+            }
+
+            using var context = DbFactory.CreateDbContext();
+            context.Attach(Item!).State = EntityState.Modified;
+            await context.SaveChangesAsync();
+            NavigationManager.NavigateTo("/coffeeitems");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

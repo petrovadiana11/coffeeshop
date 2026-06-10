@@ -1,0 +1,120 @@
+@implements IDisposable
+@inject NavigationManager NavigationManager
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">☕ Кофейня</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Главная
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/menu">
+                <span class="bi bi-menu-nav-menu" aria-hidden="true"></span> Меню
+            </NavLink>
+        </div>
+
+        <CartNavLink />
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/myorders">
+                        <span class="bi bi-orders-nav-menu" aria-hidden="true"></span> Мои заказы
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/coffeeitems">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Напитки и блюда
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/categories">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Категории
+            </NavLink>
+        </div>
+        <AuthorizeView Roles="Administrator">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/orders">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Заказы
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/exportexcel">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Экспорт в Excel
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/importexcel">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Импорт из Excel
+                </NavLink>
+            </div>
+        </AuthorizeView>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/charts">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Статистика
+            </NavLink>
+        </div>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <form action="/Account/Logout" method="post">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="returnUrl" value="@logoutReturnUrl" />
+                        <button type="submit" class="nav-link">
+                            <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Выйти
+                        </button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/Account/Register">
+                        <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Регистрация
+                    </NavLink>
+                </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="/Account/Login">
+                        <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Войти
+                    </NavLink>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</div>
+
+@code {
+    private string logoutReturnUrl = "/";
+
+    protected override void OnInitialized()
+    {
+        logoutReturnUrl = GetLocalPath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        logoutReturnUrl = GetLocalPath(e.Location);
+        StateHasChanged();
+    }
+
+    private static string GetLocalPath(string uri)
+    {
+        var path = new Uri(uri).PathAndQuery;
+        return string.IsNullOrEmpty(path) ? "/" : path;
+    }
+
+    public void Dispose() => NavigationManager.LocationChanged -= OnLocationChanged;
+}

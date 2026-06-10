@@ -1,0 +1,14 @@
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        var returnPath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        if (!returnPath.StartsWith('/'))
+            returnPath = "/" + returnPath;
+
+        NavigationManager.NavigateTo(
+            $"/Account/Login?returnUrl={Uri.EscapeDataString(returnPath)}",
+            forceLoad: true);
+    }
+}

@@ -1,0 +1,136 @@
+@page "/importexcel"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.AspNetCore.Components.Web
+@using ClosedXML.Excel
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@rendermode InteractiveServer
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Импорт из Excel</PageTitle>
+<h1>Импорт данных из Excel</h1>
+
+<p>
+    <label>
+        Укажите файл Excel для импорта:
+        <InputFile OnChange="LoadFiles" />
+    </label>
+</p>
+
+@if (isLoading)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <ul>
+        <li>Импортировано категорий: @categoryList.Count</li>
+        <li>Импортировано напитков и блюд: @coffeeList.Count</li>
+        @if (startTime != null)
+        {
+            var ts = (endTime ?? DateTime.Now).Subtract(startTime ?? DateTime.Now);
+            <li>Время выполнения: @string.Format("{0:00}:{1:00}", ts.Seconds, ts.Milliseconds / 10)</li>
+        }
+    </ul>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@code {
+    private bool isLoading;
+    private string errorMessage = "";
+    private DateTime? startTime;
+    private DateTime? endTime;
+    private const int MAX_FILESIZE = 5000 * 1024;
+    private List<Category> categoryList = new();
+    private List<CoffeeItem> coffeeList = new();
+
+    private async Task LoadFiles(InputFileChangeEventArgs e)
+    {
+        isLoading = true;
+        errorMessage = "";
+        var browserFile = e.File;
+        if (browserFile != null)
+        {
+            try
+            {
+                using var fileStream = browserFile.OpenReadStream(MAX_FILESIZE);
+                categoryList = new();
+                coffeeList = new();
+                var randomFile = Path.GetTempFileName();
+                var ext = Path.GetExtension(browserFile.Name);
+                var targetPath = Path.ChangeExtension(randomFile, ext);
+                using (var destStream = new FileStream(targetPath, FileMode.Create))
+                {
+                    await fileStream.CopyToAsync(destStream);
+                    startTime = DateTime.Now;
+                    await ImportFromExcelAsync(destStream);
+                    endTime = DateTime.Now;
+                }
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+        }
+        isLoading = false;
+    }
+
+    private async Task ImportFromExcelAsync(FileStream file)
+    {
+        using var context = DbFactory.CreateDbContext();
+        using var workbook = new XLWorkbook(file);
+        try
+        {
+            foreach (IXLWorksheet ws in workbook.Worksheets)
+            {
+                if (ws.Name == "Categories")
+                {
+                    foreach (IXLRow row in ws.RowsUsed().Skip(1))
+                    {
+                        var range = ws.RangeUsed();
+                        var table = range!.AsTable();
+                        var cat = new Category
+                        {
+                            CategoryName = row.Cell(
+                                table.FindColumn(c => c.FirstCell().Value.ToString() == "CategoryName")
+                                     .RangeAddress.FirstAddress.ColumnNumber
+                            ).Value.ToString()
+                        };
+                        categoryList.Add(cat);
+                    }
+                }
+
+                if (ws.Name == "CoffeeItems")
+                {
+                    foreach (IXLRow row in ws.RowsUsed().Skip(1))
+                    {
+                        var range = ws.RangeUsed();
+                        var table = range!.AsTable();
+                        var coffeeItem = new CoffeeItem
+                        {
+                            Name = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Name").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                            Description = row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Description").RangeAddress.FirstAddress.ColumnNumber).Value.ToString(),
+                            Price = decimal.Parse(row.Cell(table.FindColumn(c => c.FirstCell().Value.ToString() == "Price").RangeAddress.FirstAddress.ColumnNumber).Value.ToString()),
+                            Category = categoryList.Count > 0 ? categoryList[0] : null
+                        };
+                        coffeeList.Add(coffeeItem);
+                    }
+                }
+            }
+
+            using var tr = context.Database.BeginTransaction();
+            context.AddRange(categoryList);
+            context.AddRange(coffeeList);
+            await context.SaveChangesAsync();
+            tr.Commit();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+}

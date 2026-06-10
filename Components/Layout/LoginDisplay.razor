@@ -1,0 +1,16 @@
+@using Microsoft.AspNetCore.Components.Authorization
+
+<AuthorizeView>
+    <Authorized>
+        <a href="/Account/Manage">@context.User.Identity?.Name</a>
+        <form action="/Account/Logout" method="post" class="d-inline">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="/" />
+            <button type="submit" class="btn btn-link">Выйти</button>
+        </form>
+    </Authorized>
+    <NotAuthorized>
+        <a href="/Account/Register">Регистрация</a>
+        <a href="/Account/Login">Войти</a>
+    </NotAuthorized>
+</AuthorizeView>

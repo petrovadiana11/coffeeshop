@@ -1,0 +1,37 @@
+@page "/coffeeitems"
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CoffeeShopApp.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Напитки и блюда</PageTitle>
+<h1>Напитки и блюда</h1>
+
+<AuthorizeView Roles="Administrator">
+    <p><a href="coffeeitems/create">Добавить позицию</a></p>
+</AuthorizeView>
+
+<QuickGrid Class="table table-striped" Items="context.CoffeeItems.Include(c => c.Category)">
+    <TemplateColumn Title="Фото" Context="item">
+        <img src="@(string.IsNullOrEmpty(item.ImagePath) ? "/images/placeholder-coffee.svg" : item.ImagePath)"
+             alt="@item.Name" style="width:48px;height:48px;object-fit:cover;border-radius:6px" />
+    </TemplateColumn>
+    <PropertyColumn Title="Название" Property="c => c.Name" Sortable="true" />
+    <PropertyColumn Title="Описание" Property="c => c.Description" />
+    <PropertyColumn Title="Цена, ₽" Property="c => c.Price" Sortable="true" />
+    <PropertyColumn Title="Категория" Property="c => c.Category!.CategoryName" Sortable="true" />
+    <TemplateColumn Context="item">
+        <AuthorizeView Roles="Administrator">
+            <a href="@($"coffeeitems/edit?coffeeitemid={item.CoffeeItemId}")">Редактировать</a> |
+            <a href="@($"coffeeitems/delete?coffeeitemid={item.CoffeeItemId}")">Удалить</a> |
+        </AuthorizeView>
+        <a href="@($"coffeeitems/details?coffeeitemid={item.CoffeeItemId}")">Просмотр</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private CoffeeShopContext context = default!;
+    protected override void OnInitialized() => context = DbFactory.CreateDbContext();
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

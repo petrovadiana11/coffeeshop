@@ -1,0 +1,30 @@
+@using CoffeeShopApp.Components.Layout
+@using CoffeeShopApp.Components.Account
+
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <p role="alert">У вас нет доступа к этой странице.</p>
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Страница не найдена</PageTitle>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="empty-state text-center py-5">
+                <h1>404</h1>
+                <p class="lead">Страница не найдена</p>
+                <a class="btn btn-coffee" href="/">На главную</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

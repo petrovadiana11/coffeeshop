@@ -1,0 +1,83 @@
+@page "/Account/Register"
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Регистрация</PageTitle>
+
+<div class="auth-page">
+    <h1>Регистрация</h1>
+
+    <div class="row">
+        <div class="col-md-5">
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+
+            <form method="post" action="/Account/Register">
+                <AntiforgeryToken />
+                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+
+                <div class="mb-3">
+                    <label class="form-label" for="email">Email</label>
+                    <input id="email" name="email" type="email" class="form-control" autocomplete="username" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">Пароль</label>
+                    <input id="password" name="password" type="password" class="form-control" autocomplete="new-password" minlength="6" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="confirmPassword">Подтвердите пароль</label>
+                    <input id="confirmPassword" name="confirmPassword" type="password" class="form-control" autocomplete="new-password" minlength="6" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="surname">Фамилия</label>
+                    <input id="surname" name="surname" type="text" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="firstName">Имя</label>
+                    <input id="firstName" name="firstName" type="text" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="patronymic">Отчество</label>
+                    <input id="patronymic" name="patronymic" type="text" class="form-control" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="cityId">Город</label>
+                    <select id="cityId" name="cityId" class="form-control" required>
+                        @foreach (var city in cities)
+                        {
+                            <option value="@city.CityId">@city.CityName</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-coffee">Регистрация</button>
+            </form>
+            <p class="mt-2">Уже есть аккаунт? <a href="/Account/Login">Войти</a></p>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "error")]
+    private string? Error { get; set; }
+
+    private List<City> cities = [];
+
+    private string? errorMessage => Error switch
+    {
+        "password_mismatch" => "Пароли не совпадают.",
+        "create" => "Не удалось создать аккаунт. Проверьте данные (email, пароль от 6 символов).",
+        _ => null
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+        cities = await context.Cities.OrderBy(c => c.CityName).ToListAsync();
+    }
+}

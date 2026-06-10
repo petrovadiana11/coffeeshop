@@ -1,0 +1,41 @@
+@page "/coffeeitems/details"
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Просмотр позиции</PageTitle>
+<h1>Просмотр позиции</h1>
+
+@if (item is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <dl class="row">
+        <dt class="col-sm-3">Название</dt><dd class="col-sm-9">@item.Name</dd>
+        <dt class="col-sm-3">Описание</dt><dd class="col-sm-9">@item.Description</dd>
+        <dt class="col-sm-3">Цена</dt><dd class="col-sm-9">@item.GetFormattedPrice() ₽</dd>
+        <dt class="col-sm-3">Категория</dt><dd class="col-sm-9">@item.Category?.CategoryName</dd>
+    </dl>
+    <p>
+        <a href="@($"/coffeeitems/edit?coffeeitemid={item.CoffeeItemId}")">Редактировать</a> |
+        <a href="/coffeeitems">Назад</a>
+    </p>
+}
+
+@code {
+    private CoffeeItem? item;
+
+    [SupplyParameterFromQuery]
+    private int CoffeeItemId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        item = await context.CoffeeItems.Include(c => c.Category)
+            .FirstOrDefaultAsync(c => c.CoffeeItemId == CoffeeItemId);
+        if (item is null) NavigationManager.NavigateTo("/not-found");
+    }
+}

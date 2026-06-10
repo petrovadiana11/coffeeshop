@@ -1,0 +1,48 @@
+@page "/orders/delete"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Удалить заказ</PageTitle>
+<h1>Удалить заказ</h1>
+
+@if (order is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <p>Удалить заказ №@order.OrderId?</p>
+    <dl class="row">
+        <dt class="col-sm-3">Клиент</dt><dd class="col-sm-9">@order.CustomerName</dd>
+        <dt class="col-sm-3">Сумма</dt><dd class="col-sm-9">@order.TotalPrice.ToString("0.00") ₽</dd>
+    </dl>
+    <button type="button" class="btn btn-danger" @onclick="DeleteOrder">Удалить</button>
+    <a class="btn btn-secondary" href="/orders">Отмена</a>
+}
+
+@code {
+    private Order? order;
+
+    [SupplyParameterFromQuery]
+    private int OrderId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        order = await context.Orders.FirstOrDefaultAsync(o => o.OrderId == OrderId);
+        if (order is null) NavigationManager.NavigateTo("/not-found");
+    }
+
+    private async Task DeleteOrder()
+    {
+        using var context = DbFactory.CreateDbContext();
+        var items = context.OrderItems.Where(oi => oi.OrderId == OrderId);
+        context.OrderItems.RemoveRange(items);
+        context.Orders.Remove(order!);
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/orders");
+    }
+}

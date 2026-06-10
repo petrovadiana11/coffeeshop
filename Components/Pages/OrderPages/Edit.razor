@@ -1,0 +1,71 @@
+@page "/orders/edit"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Редактировать заказ</PageTitle>
+<h1>Редактировать заказ</h1>
+
+@if (Order is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-5">
+            <EditForm method="post" Model="Order" OnValidSubmit="UpdateOrder" FormName="edit" Enhance>
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+                <input type="hidden" name="Order.OrderId" @bind="Order.OrderId" />
+                <input type="hidden" name="Order.TotalPrice" @bind="Order.TotalPrice" />
+                <input type="hidden" name="Order.OrderDate" @bind="Order.OrderDate" />
+                <div class="mb-3">
+                    <label class="form-label">Клиент</label>
+                    <InputText @bind-Value="Order.CustomerName" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Телефон</label>
+                    <InputText @bind-Value="Order.Phone" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Статус</label>
+                    <InputSelect @bind-Value="Order.Status" class="form-control">
+                        <option value="Новый">Новый</option>
+                        <option value="В обработке">В обработке</option>
+                        <option value="Готовится">Готовится</option>
+                        <option value="Готов">Готов</option>
+                        <option value="Выдан">Выдан</option>
+                        <option value="Отменён">Отменён</option>
+                    </InputSelect>
+                </div>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </EditForm>
+        </div>
+    </div>
+    <p><a href="/orders">Назад</a></p>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private int OrderId { get; set; }
+    [SupplyParameterFromForm]
+    private Order? Order { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Order ??= await context.Orders.FirstOrDefaultAsync(o => o.OrderId == OrderId);
+        if (Order is null) NavigationManager.NavigateTo("/not-found");
+    }
+
+    private async Task UpdateOrder()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Attach(Order!).State = EntityState.Modified;
+        await context.SaveChangesAsync();
+        NavigationManager.NavigateTo("/orders");
+    }
+}

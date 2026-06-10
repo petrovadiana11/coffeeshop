@@ -1,0 +1,193 @@
+@page "/cart"
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@using CoffeeShopApp.Services
+@rendermode InteractiveServer
+@inject CartService ShoppingCart
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+<PageTitle>Корзина</PageTitle>
+
+<h1>Корзина</h1>
+
+@if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+
+@if (ShoppingCart.IsEmpty)
+{
+    <div class="empty-state">
+        <p>Корзина пуста.</p>
+        <a class="btn btn-coffee" href="/menu">Перейти в меню</a>
+    </div>
+}
+else
+{
+    <div class="cart-items">
+        @foreach (var item in ShoppingCart.Items)
+        {
+            <div class="cart-item card mb-3">
+                <div class="row g-0 align-items-center">
+                    <div class="col-auto">
+                        <img src="@GetImageUrl(item.ImagePath)" alt="@item.Name" class="cart-item-img" />
+                    </div>
+                    <div class="col">
+                        <div class="card-body py-2">
+                            <h5 class="card-title mb-1">@item.Name</h5>
+                            <p class="card-text text-muted mb-0">@item.UnitPrice.ToString("0.00") ₽ за шт.</p>
+                        </div>
+                    </div>
+                    <div class="col-auto px-3">
+                        <div class="quantity-control">
+                            <button type="button" class="btn btn-sm btn-outline-coffee" disabled="@orderLoading"
+                                    @onclick="() => ShoppingCart.UpdateQuantity(item.CoffeeItemId, item.Quantity - 1)">−</button>
+                            <span class="quantity-value">@item.Quantity</span>
+                            <button type="button" class="btn btn-sm btn-outline-coffee" disabled="@orderLoading"
+                                    @onclick="() => ShoppingCart.UpdateQuantity(item.CoffeeItemId, item.Quantity + 1)">+</button>
+                        </div>
+                    </div>
+                    <div class="col-auto px-3 text-end">
+                        <strong>@((item.Quantity * item.UnitPrice).ToString("0.00")) ₽</strong>
+                    </div>
+                    <div class="col-auto pe-3">
+                        <button type="button" class="btn btn-sm btn-danger" disabled="@orderLoading"
+                                @onclick="() => ShoppingCart.RemoveItem(item.CoffeeItemId)">✕</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="cart-summary card">
+        <div class="card-body">
+            <h4>Итого: <span class="text-coffee">@ShoppingCart.TotalPrice.ToString("0.00") ₽</span></h4>
+
+            @if (!confirmMode)
+            {
+                <button type="button" class="btn btn-coffee btn-lg" @onclick="StartConfirm">Оформить заказ</button>
+                <a class="btn btn-outline-coffee btn-lg ms-2" href="/menu">Продолжить покупки</a>
+            }
+            else
+            {
+                <div class="checkout-form mt-3">
+                    <h5>Контактные данные</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Имя</label>
+                        <input class="form-control" @bind="customerName" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Телефон</label>
+                        <input class="form-control" @bind="customerPhone" />
+                    </div>
+                    @if (!string.IsNullOrEmpty(orderError))
+                    {
+                        <div class="alert alert-danger">@orderError</div>
+                    }
+                    <button type="button" class="btn btn-coffee" disabled="@orderLoading" @onclick="PlaceOrder">Подтвердить заказ</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => confirmMode = false">Отмена</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool confirmMode;
+    private bool orderLoading;
+    private string customerName = "";
+    private string customerPhone = "";
+    private string orderError = "";
+    private string successMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        ShoppingCart.OnChange += StateHasChanged;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            using var context = DbFactory.CreateDbContext();
+            var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (userId is not null)
+            {
+                var appUser = await context.Users.FindAsync(userId);
+                if (appUser is not null)
+                    customerName = $"{appUser.FirstName} {appUser.Surname}".Trim();
+            }
+        }
+    }
+
+    private void StartConfirm()
+    {
+        confirmMode = true;
+        orderError = "";
+        successMessage = "";
+    }
+
+    private async Task PlaceOrder()
+    {
+        if (string.IsNullOrWhiteSpace(customerName))
+        {
+            orderError = "Укажите имя!";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(customerPhone))
+        {
+            orderError = "Укажите телефон!";
+            return;
+        }
+
+        orderLoading = true;
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var userId = authState.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+            using var context = DbFactory.CreateDbContext();
+            var order = new Order
+            {
+                CustomerName = customerName,
+                Phone = customerPhone,
+                OrderDate = DateTime.Now,
+                Status = "Новый",
+                TotalPrice = ShoppingCart.TotalPrice,
+                UserId = userId
+            };
+            context.Orders.Add(order);
+            await context.SaveChangesAsync();
+
+            foreach (var cartItem in ShoppingCart.Items)
+            {
+                context.OrderItems.Add(new OrderItem
+                {
+                    OrderId = order.OrderId,
+                    CoffeeItemId = cartItem.CoffeeItemId,
+                    Quantity = cartItem.Quantity,
+                    UnitPrice = cartItem.UnitPrice
+                });
+            }
+            await context.SaveChangesAsync();
+
+            ShoppingCart.Clear();
+            confirmMode = false;
+            successMessage = $"Заказ №{order.OrderId} оформлен! Сумма: {order.TotalPrice:0.00} ₽";
+            if (userId is not null)
+                NavigationManager.NavigateTo($"/myorders?highlight={order.OrderId}");
+        }
+        finally
+        {
+            orderLoading = false;
+        }
+    }
+
+    private static string GetImageUrl(string? path) =>
+        string.IsNullOrEmpty(path) ? "/images/placeholder-coffee.svg" : path;
+
+    public void Dispose() => ShoppingCart.OnChange -= StateHasChanged;
+}

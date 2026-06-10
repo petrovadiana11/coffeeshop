@@ -1,0 +1,20 @@
+@using CoffeeShopApp.Services
+@rendermode InteractiveServer
+@inject CartService Cart
+@implements IDisposable
+
+<div class="nav-item px-3">
+    <a class="nav-link" href="/cart">
+        <span class="bi bi-cart-nav-menu" aria-hidden="true"></span>
+        Корзина
+        @if (Cart.TotalCount > 0)
+        {
+            <span class="cart-badge">@Cart.TotalCount</span>
+        }
+    </a>
+</div>
+
+@code {
+    protected override void OnInitialized() => Cart.OnChange += StateHasChanged;
+    public void Dispose() => Cart.OnChange -= StateHasChanged;
+}

@@ -1,0 +1,107 @@
+@page "/charts"
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@using Plotly.Blazor
+@using Plotly.Blazor.Traces
+@using Plotly.Blazor.LayoutLib
+@using Plotly.Blazor.Traces.ScatterLib
+@rendermode InteractiveServer
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Статистика кофейни</PageTitle>
+<h1>Статистика кофейни</h1>
+
+@if (isLoading)
+{
+    <p><em>Загрузка данных...</em></p>
+}
+else
+{
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <h4>Заказов по статусам</h4>
+            <PlotlyChart @bind-Data="statusChartData" @bind-Layout="statusLayout" Config="config" />
+        </div>
+        <div class="col-md-6">
+            <h4>Популярность напитков</h4>
+            <PlotlyChart @bind-Data="coffeeChartData" @bind-Layout="coffeeLayout" Config="config" />
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-8">
+            <h4>Выручка по дням</h4>
+            <PlotlyChart @bind-Data="revenueChartData" @bind-Layout="revenueLayout" Config="config" />
+        </div>
+    </div>
+}
+
+@code {
+    private bool isLoading = true;
+
+    private IList<ITrace> statusChartData = new List<ITrace>();
+    private IList<ITrace> coffeeChartData = new List<ITrace>();
+    private IList<ITrace> revenueChartData = new List<ITrace>();
+
+    private Layout statusLayout  = new() { Title = new Title { Text = "Статусы заказов" },    Height = 350 };
+    private Layout coffeeLayout  = new() { Title = new Title { Text = "Популярность напитков" }, Height = 350 };
+    private Layout revenueLayout = new() { Title = new Title { Text = "Выручка по дням" },     Height = 350 };
+    private Config config = new() { Responsive = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+
+        // По статусам
+        var statusGroups = await context.Orders
+            .GroupBy(o => o.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync();
+
+        statusChartData = new List<ITrace>
+        {
+            new Pie
+            {
+                Labels = statusGroups.Select(s => (object?)s.Status).ToList(),
+                Values = statusGroups.Select(s => (object?)s.Count).ToList()
+            }
+        };
+
+        // Популярность напитков
+        var coffeeGroups = await context.OrderItems
+            .GroupBy(oi => oi.CoffeeItem!.Name)
+            .Select(g => new { Name = g.Key, Total = g.Sum(x => x.Quantity) })
+            .OrderByDescending(g => g.Total)
+            .Take(10)
+            .ToListAsync();
+
+        coffeeChartData = new List<ITrace>
+        {
+            new Bar
+            {
+                X = coffeeGroups.Select(c => (object?)c.Name).ToList(),
+                Y = coffeeGroups.Select(c => (object?)c.Total).ToList(),
+                Marker = new Plotly.Blazor.Traces.BarLib.Marker { Color = "#6f4e37" }
+            }
+        };
+
+        // Выручка по дням
+        var revenueGroups = await context.Orders
+            .GroupBy(o => o.OrderDate.Date)
+            .Select(g => new { Date = g.Key, Revenue = g.Sum(x => x.TotalPrice) })
+            .OrderBy(g => g.Date)
+            .ToListAsync();
+
+        revenueChartData = new List<ITrace>
+        {
+            new Scatter
+            {
+                X = revenueGroups.Select(r => (object?)r.Date.ToString("dd.MM.yyyy")).ToList(),
+                Y = revenueGroups.Select(r => (object?)(double)r.Revenue).ToList(),
+                Mode = ModeFlag.Lines | ModeFlag.Markers
+            }
+        };
+
+        isLoading = false;
+    }
+}

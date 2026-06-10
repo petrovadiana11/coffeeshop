@@ -1,0 +1,37 @@
+@page "/orders"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@using CoffeeShopApp.Data
+@implements IAsyncDisposable
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Заказы</PageTitle>
+<h1>Заказы</h1>
+
+<QuickGrid Class="table table-striped" Items="dbContext.Orders">
+    <PropertyColumn Title="ID" Property="o => o.OrderId" Sortable="true" />
+    <PropertyColumn Title="Клиент" Property="o => o.CustomerName" Sortable="true" />
+    <PropertyColumn Title="Телефон" Property="o => o.Phone" />
+    <PropertyColumn Title="Дата" Property="o => o.OrderDate" Sortable="true" />
+    <PropertyColumn Title="Статус" Property="o => o.Status" Sortable="true" />
+    <PropertyColumn Title="Сумма, ₽" Property="o => o.TotalPrice" Sortable="true" />
+    <TemplateColumn Context="order">
+        <a href="@($"orders/details?orderid={order.OrderId}")">Просмотр</a>
+        <span> | </span>
+        <a href="@($"orders/edit?orderid={order.OrderId}")">Редактировать</a>
+        <span> | </span>
+        <a href="@($"orders/delete?orderid={order.OrderId}")">Удалить</a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    private CoffeeShopContext dbContext = default!;
+
+    protected override void OnInitialized()
+    {
+        dbContext = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await dbContext.DisposeAsync();
+}

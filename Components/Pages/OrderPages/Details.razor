@@ -1,0 +1,59 @@
+@page "/orders/details"
+@attribute [Authorize(Roles = "Administrator")]
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+
+<PageTitle>Просмотр заказа</PageTitle>
+<h1>Заказ №@OrderId</h1>
+
+@if (order is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <dl class="row">
+        <dt class="col-sm-3">Клиент</dt><dd class="col-sm-9">@order.CustomerName</dd>
+        <dt class="col-sm-3">Телефон</dt><dd class="col-sm-9">@order.Phone</dd>
+        <dt class="col-sm-3">Дата</dt><dd class="col-sm-9">@order.OrderDate.ToString("dd.MM.yyyy HH:mm")</dd>
+        <dt class="col-sm-3">Статус</dt><dd class="col-sm-9">@order.Status</dd>
+        <dt class="col-sm-3">Итого</dt><dd class="col-sm-9"><b>@order.TotalPrice.ToString("0.00") ₽</b></dd>
+    </dl>
+
+    <h4>Состав заказа</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr><th>Напиток</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var oi in order.OrderItems ?? Enumerable.Empty<OrderItem>())
+            {
+                <tr>
+                    <td>@oi.CoffeeItem?.Name</td>
+                    <td>@oi.Quantity</td>
+                    <td>@oi.UnitPrice.ToString("0.00") ₽</td>
+                    <td>@((oi.Quantity * oi.UnitPrice).ToString("0.00")) ₽</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <p><a href="/orders">Назад</a> | <a href="/">На главную</a></p>
+}
+
+@code {
+    private Order? order;
+
+    [SupplyParameterFromQuery]
+    private int OrderId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        order = await context.Orders
+            .Include(o => o.OrderItems!)
+            .ThenInclude(oi => oi.CoffeeItem)
+            .FirstOrDefaultAsync(o => o.OrderId == OrderId);
+    }
+}

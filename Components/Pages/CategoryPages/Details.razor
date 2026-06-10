@@ -1,0 +1,34 @@
+@page "/categories/details"
+@using Microsoft.EntityFrameworkCore
+@using CoffeeShopApp.Data
+@inject IDbContextFactory<CoffeeShopContext> DbFactory
+@inject NavigationManager NavigationManager
+
+<PageTitle>Просмотр категории</PageTitle>
+<h1>Просмотр категории</h1>
+
+@if (category is null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <dl class="row">
+        <dt class="col-sm-3">Название</dt><dd class="col-sm-9">@category.CategoryName</dd>
+    </dl>
+    <p><a href="/categories">Назад</a></p>
+}
+
+@code {
+    private Category? category;
+
+    [SupplyParameterFromQuery]
+    private int CategoryId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        category = await context.Categories.FirstOrDefaultAsync(c => c.CategoryId == CategoryId);
+        if (category is null) NavigationManager.NavigateTo("/not-found");
+    }
+}
